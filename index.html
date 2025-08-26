@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trái Tim 3D Lung Linh</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+            background: radial-gradient(circle at center, #111 0%, #000 100%);
+        }
+
+        canvas {
+            display: block;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+
+<body>
+    <script>
+        // Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 2, 10);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // OrbitControls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        // Heart Shape
+        const heartShape = new THREE.Shape();
+        heartShape.moveTo(0, 0);
+        heartShape.bezierCurveTo(1.5, 1.5, 3, 0, 0, -3.5);
+        heartShape.bezierCurveTo(-3, 0, -1.5, 1.5, 0, 0);
+
+        const extrudeSettings = {
+            depth: 0.5,
+            bevelEnabled: true,
+            bevelThickness: 1,
+            bevelSize: 1,
+            bevelSegments: 32,   // bo tròn mịn hơn
+            curveSegments: 128   // số lượng segment càng cao càng tròn
+        };
+
+
+        const geometry = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
+        geometry.center();
+
+        // Environment Map (ánh sáng phản chiếu)
+        const cubeTextureLoader = new THREE.CubeTextureLoader();
+        const envMap = cubeTextureLoader.load([
+            'https://threejs.org/examples/textures/cube/SwedishRoyalCastle/px.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyalCastle/nx.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyalCastle/py.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyalCastle/ny.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyalCastle/pz.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyalCastle/nz.jpg',
+        ]);
+        scene.background = new THREE.Color(0x000000); // nền đen
+
+
+        // Heart Material
+        geometry.computeVertexNormals();  // làm mịn bề mặt
+
+        const material = new THREE.MeshPhysicalMaterial({
+            color: 0xff4d6d,          // đỏ hồng mềm hơn
+            metalness: 0.0,           // không còn bóng kiểu kim loại
+            roughness: 0.2,           // hơi nhám nhẹ -> mịn kiểu sơn bóng
+            clearcoat: 1.0,           // thêm lớp phủ bóng
+            clearcoatRoughness: 0.1,  // mịn nhưng không quá “chrome”
+            envMap: envMap,
+            envMapIntensity: 1,       // giảm phản chiếu -> tự nhiên hơn
+            emissive: 0x330015,       // phát sáng nhẹ bên trong
+            emissiveIntensity: 0.2,
+            flatShading: false
+        });
+
+
+
+        const heart = new THREE.Mesh(geometry, material);
+        scene.add(heart);
+
+        // Edge Glow
+        // const edges = new THREE.LineSegments(
+        //     new THREE.EdgesGeometry(geometry),
+        //     new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 })
+        // );
+        // scene.add(edges);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+        scene.add(ambientLight);
+
+        const pointLight1 = new THREE.PointLight(0xff0055, 1.5, 50);
+        pointLight1.position.set(5, 5, 5);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0x55aaff, 1.2, 50);
+        pointLight2.position.set(-5, -5, 5);
+        scene.add(pointLight2);
+
+        // SpotLight lung linh
+        const spotLight = new THREE.SpotLight(0xffffff, 1, 100, Math.PI / 6, 0.3);
+        spotLight.position.set(0, 10, 10);
+        scene.add(spotLight);
+        scene.add(spotLight.target);
+
+        // Particles (hạt lấp lánh bay quanh)
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 300;
+        const posArray = new Float32Array(particlesCount * 3);
+
+        for (let i = 0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 20;
+        }
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.15,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 1
+        });
+
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+        // Font Loader để tạo chữ 3D
+        const loader = new THREE.FontLoader();
+        loader.load('https://threejs.org/examples/fonts/helvetiker_regular.typeface.json', function (font) {
+            const textGeometry = new THREE.TextGeometry('NGUYEN TRUONG YEN NHI', {
+                font: font,
+                size: 0.6,
+                height: 0.2,
+                curveSegments: 12,
+                bevelEnabled: true,
+                bevelThickness: 0.05,
+                bevelSize: 0.03,
+                bevelSegments: 5
+            });
+            textGeometry.center();
+
+            const textMaterial = new THREE.MeshPhongMaterial({
+                color: 0xff99cc,
+                emissive: 0xff3366,   // phát sáng nhẹ
+                shininess: 100
+            });
+
+            const textMesh = new THREE.Mesh(textGeometry, textMaterial);
+            textMesh.position.set(0, -4, 0); // đặt chữ dưới trái tim
+            scene.add(textMesh);
+        });
+
+        // Pulsating + rotation animation
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+
+            time += 0.05;
+
+            // Nhịp tim
+            const scaleFactor = 0.9 + Math.sin(time * 2) * 0.1;
+            heart.scale.set(scaleFactor, scaleFactor, scaleFactor);
+
+            // Xoay nhẹ
+            heart.rotation.y += 0.01;
+            heart.rotation.x = Math.sin(time * 0.3) * 0.1;
+
+            // Đổi màu ánh sáng
+            pointLight1.color.setHSL((Math.sin(time * 0.5) + 1) / 2, 0.8, 0.6);
+            pointLight2.color.setHSL((Math.cos(time * 0.5) + 1) / 2, 0.8, 0.6);
+
+            // Particles bay
+            particlesMesh.rotation.y += 0.001;
+            particlesMesh.rotation.x += 0.0005;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+
+</html>
